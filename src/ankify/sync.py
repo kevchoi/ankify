@@ -13,6 +13,7 @@ class SyncStats:
     updated: int = 0
     moved: int = 0
     deleted: int = 0
+    orphaned: int = 0
     errors: list[str] = field(default_factory=list)
 
 
@@ -87,11 +88,16 @@ def sync(
     if verbose:
         print(f"Found {len(cards)} cards in {path}")
 
-    for group in find_duplicate_fronts(cards):
-        files = ", ".join(sorted({c.source_file for c in group}))
-        print(
-            f"Warning: front '{_preview(group[0].front_raw)}' appears "
-            f"{len(group)} times ({files}); only one note will sync."
+    duplicates = find_duplicate_fronts(cards)
+    if duplicates:
+        lines = [
+            f"  '{_preview(group[0].front_raw)}' in "
+            + ", ".join(sorted({c.source_file for c in group}))
+            for group in duplicates
+        ]
+        raise ValueError(
+            "Each front must be unique; these appear more than once:\n"
+            + "\n".join(lines)
         )
 
     if not dry_run:
@@ -169,14 +175,19 @@ def sync(
                     f"Failed to move '{_preview(card.front_raw)}': {e}"
                 )
 
-    if delete:
-        current_hashes = {card.source_hash for card in cards}
-        orphaned_notes = [
-            note
-            for note in existing_for_path.values()
-            if note.source_hash not in current_hashes
-        ]
+    current_hashes = {card.source_hash for card in cards}
+    orphaned_notes = [
+        note
+        for note in existing_for_path.values()
+        if note.source_hash not in current_hashes
+    ]
+    stats.orphaned = len(orphaned_notes)
 
+    if delete and orphaned_notes and stats.errors:
+        stats.errors.append(
+            f"Skipped deleting {len(orphaned_notes)} notes because of the errors above"
+        )
+    elif delete:
         for note in orphaned_notes:
             if verbose:
                 print(f"Deleting: {_preview(note.front)}")
@@ -185,6 +196,9 @@ def sync(
             client.delete_notes([note.note_id for note in orphaned_notes])
 
         stats.deleted = len(orphaned_notes)
+    elif verbose:
+        for note in orphaned_notes:
+            print(f"Orphaned: {_preview(note.front)}")
 
     if not dry_run and (stats.moved > 0 or stats.deleted > 0):
         root_decks = {card.deck.split("::", 1)[0] for card in cards}

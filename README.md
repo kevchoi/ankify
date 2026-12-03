@@ -31,6 +31,7 @@ ankify sync ./notes --dry-run
 ankify sync ./notes --verbose
 
 # Delete cards from Anki that are no longer in markdown
+# (every sync reports how many there are as "Orphaned"; skipped if any card failed)
 ankify sync ./notes --delete
 
 ```
@@ -50,6 +51,8 @@ Paris
 print("Hello, World!")
 ​```
 ```
+
+A sync stops before changing anything if a front appears twice or a card has no back. It exits with status 1 if any card fails to sync.
 
 The sync directory becomes the top-level Anki deck. Its subdirectories become nested decks:
 

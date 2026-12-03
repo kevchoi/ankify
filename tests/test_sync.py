@@ -261,3 +261,49 @@ Same answer.
     assert stats.created == 0
     assert stats.updated == 0
     assert stats.moved == 0
+
+
+def test_sync_refuses_duplicate_fronts(client, cleanup_test_deck, tmp_path: Path):
+    base, deck = make_test_notes(tmp_path)
+    (deck / "a.md").write_text("## Same front\n\nAnswer A.\n")
+    (deck / "b.md").write_text("## Same front\n\nAnswer B.\n")
+
+    with pytest.raises(ValueError, match="Same front"):
+        sync(base, client, dry_run=False, verbose=False)
+
+    assert client.find_notes(f'"deck:{TEST_DECK}*"') == []
+
+
+def test_sync_reports_orphans_without_deleting(
+    client, cleanup_test_deck, tmp_path: Path
+):
+    base, deck = make_test_notes(tmp_path)
+    (deck / "test.md").write_text("## Keep\n\nA.\n\n## Drop\n\nB.\n")
+    sync(base, client, dry_run=False, verbose=False)
+
+    (deck / "test.md").write_text("## Keep\n\nA.\n")
+    stats = sync(base, client, dry_run=False, verbose=False)
+
+    assert stats.orphaned == 1
+    assert stats.deleted == 0
+    assert len(client.find_notes(f'"deck:{TEST_DECK}*"')) == 2
+
+
+def test_sync_skips_delete_after_a_failed_create(
+    client, cleanup_test_deck, tmp_path: Path, monkeypatch
+):
+    base, deck = make_test_notes(tmp_path)
+    (deck / "test.md").write_text("## Old front\n\nAnswer.\n")
+    sync(base, client, dry_run=False, verbose=False)
+
+    (deck / "test.md").write_text("## Reworded front\n\nAnswer.\n")
+
+    def fail_add_note(**_kwargs):
+        raise RuntimeError("AnkiConnect rejected the note")
+
+    monkeypatch.setattr(client, "add_note", fail_add_note)
+    stats = sync(base, client, dry_run=False, verbose=False, delete=True)
+
+    assert stats.deleted == 0
+    assert stats.errors
+    assert len(client.find_notes(f'"deck:{TEST_DECK}*"')) == 1

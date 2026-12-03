@@ -65,10 +65,12 @@ def cmd_sync(args: argparse.Namespace) -> int:
     print(f"Updated: {stats.updated}")
     print(f"Moved: {stats.moved}")
     print(f"Deleted: {stats.deleted}")
+    print(f"Orphaned: {stats.orphaned}")
     if stats.errors:
         print(f"Errors: {len(stats.errors)}")
         for err in stats.errors:
             print(f"  - {err}")
+        return 1
 
     return 0
 

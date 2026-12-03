@@ -1,5 +1,7 @@
 from pathlib import Path
 
+import pytest
+
 from ankify.parser import (
     MarkdownCard,
     find_duplicate_fronts,
@@ -57,7 +59,7 @@ print("hello")
     assert "print" in cards[1].back_raw
 
 
-def test_parse_markdown_file_empty_back(tmp_path: Path):
+def test_parse_markdown_file_empty_back_is_an_error(tmp_path: Path):
     file = tmp_path / "test.md"
     file.write_text("""## Question with no answer
 
@@ -65,10 +67,8 @@ def test_parse_markdown_file_empty_back(tmp_path: Path):
 
 Has an answer.
 """)
-    cards = parse_markdown_file(file, tmp_path)
-
-    assert len(cards) == 1
-    assert cards[0].front_raw == "Another question"
+    with pytest.raises(ValueError, match="Question with no answer"):
+        parse_markdown_file(file, tmp_path)
 
 
 def test_parse_all(tmp_path: Path):

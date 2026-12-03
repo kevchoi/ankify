@@ -43,7 +43,7 @@ def parse_markdown_file(file_path: Path, base_path: Path) -> list[MarkdownCard]:
         back_raw = content[start:end].strip()
 
         if not front_raw or not back_raw:
-            continue
+            raise ValueError(f"{source_file}: card '{front_raw}' has no front or back")
 
         source_hash = MarkdownCard.compute_hash(front_raw)
 
