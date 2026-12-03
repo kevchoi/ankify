@@ -55,3 +55,9 @@ def test_render_mixed_math_and_markdown():
     assert r"\(E=mc^2\)" in result
     assert "<strong>important</strong>" in result
     assert "<code>physics</code>" in result
+
+
+def test_render_keeps_quotes_plain_like_anki_stores_them():
+    result = render_markdown('He said "hi" & `a="b"`\n\n```\nprint("x")\n```')
+    assert '<p>He said "hi" &amp; <code>a="b"</code></p>' in result
+    assert '<pre><code>print("x")\n</code></pre>' in result
